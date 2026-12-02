@@ -1,11 +1,11 @@
-package com.slothpaws.witherstorm;
+package com.github.slothpaws.witherstorm;
 
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
-import com.slothpaws.witherstorm.registry.ModBlocks;
-import com.slothpaws.witherstorm.registry.ModCreativeTabs;
-import com.slothpaws.witherstorm.registry.ModItems;
+import com.github.slothpaws.witherstorm.registry.ModBlocks;
+import com.github.slothpaws.witherstorm.registry.ModCreativeTabs;
+import com.github.slothpaws.witherstorm.registry.ModItems;
 
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;

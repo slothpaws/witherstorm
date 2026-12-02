@@ -1,6 +1,6 @@
-package com.slothpaws.witherstorm.registry;
+package com.github.slothpaws.witherstorm.registry;
 
-import com.slothpaws.witherstorm.Witherstorm;
+import com.github.slothpaws.witherstorm.Witherstorm;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;

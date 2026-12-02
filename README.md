@@ -38,7 +38,7 @@ the build step. Run it with no arguments to list your instances.
 
 ## Layout
 
-- `src/main/java/com/slothpaws/witherstorm/Witherstorm.java`: main mod entry point
+- `src/main/java/com/github/slothpaws/witherstorm/Witherstorm.java`: main mod entry point
 - `WitherstormClient.java`: client-only setup (renderers, etc.)
 - `Config.java`: config options (`config/witherstorm-common.toml` in game)
 - `registry/`: blocks, items and creative tabs

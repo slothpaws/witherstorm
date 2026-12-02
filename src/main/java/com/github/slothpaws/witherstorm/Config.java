@@ -1,4 +1,4 @@
-package com.slothpaws.witherstorm;
+package com.github.slothpaws.witherstorm;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 

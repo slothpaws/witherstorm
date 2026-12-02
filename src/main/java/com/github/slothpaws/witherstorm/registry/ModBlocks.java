@@ -1,6 +1,6 @@
-package com.slothpaws.witherstorm.registry;
+package com.github.slothpaws.witherstorm.registry;
 
-import com.slothpaws.witherstorm.Witherstorm;
+import com.github.slothpaws.witherstorm.Witherstorm;
 
 import net.neoforged.neoforge.registries.DeferredRegister;
 

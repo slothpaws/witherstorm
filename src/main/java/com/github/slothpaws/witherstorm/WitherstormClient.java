@@ -1,4 +1,4 @@
-package com.slothpaws.witherstorm;
+package com.github.slothpaws.witherstorm;
 
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
