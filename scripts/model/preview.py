@@ -1,4 +1,4 @@
-"""Render the Witherstorm model (rest pose) to PNG, optionally next to a reference image.
+"""Render the Witherstorm model to PNG, optionally next to a reference image.
 
 Usage:
   python3 scripts/model/preview.py [--views front,low,side,threequarter] [--ref IMAGE]
@@ -219,6 +219,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "build", "preview"))
     ap.add_argument("--size", default="640x360")
     ap.add_argument("--open", action="store_true", help="open the results in Preview (macOS)")
+    ap.add_argument("--age", type=float, default=0.0, help="animation time in ticks (20 per second)")
     args = ap.parse_args()
 
     width, height = map(int, args.size.lower().split("x"))
@@ -231,7 +232,7 @@ def main():
     views = [v.strip() for v in args.views.split(",") if v.strip()]
     first = None
     for v in views:
-        img = render(parts, base, glow, v, width, height)
+        img = render(ws.posed(parts, args.age), base, glow, v, width, height)
         first = first or img
         path = os.path.join(args.out, f"{v}.png")
         png.write(path, img)

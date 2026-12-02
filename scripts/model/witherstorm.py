@@ -91,9 +91,9 @@ def build():
             # Each further segment curls a bit more, in the tentacle's direction.
             rot = (t["curl_x"], 0, t["curl"])
 
-    # --- Orbiting debris (positions are animated in Java) -------------------
+    # --- Orbiting debris (the orbit itself is a wave in animations()) -------
     for i, (r, y, a, s) in enumerate(DEBRIS):
-        part(f"debris_{i}", "body", debris_pos(r, y, a), cubes=[
+        part(f"debris_{i}", "body", (0, y, 0), cubes=[
             Cube(-s / 2, -s / 2, -s / 2, s, s, s, "debris")
         ])
     return parts
@@ -121,8 +121,80 @@ DEBRIS = [
 ]
 
 
-def debris_pos(r, y, a):
-    return (r * math.cos(a), y, r * math.sin(a))
+def animations():
+    """Waves: each one moves a group of parts back and forth along a sine curve.
+
+    For the i-th part that matches `parts` (a name with * wildcards):
+        channel += (amplitude + i * amplitude_step) * sin(age * speed + phase + i * phase_step)
+    `age` is in ticks (20 per second). Channels: x, y, z (model units) and xRot, yRot, zRot (radians).
+    The game, the browser viewer and preview.py all use this same rule.
+    """
+    waves = [
+        # The whole body bobs up and down and turns a little.
+        dict(parts="body", channel="y", amplitude=2.0, speed=0.05),
+        dict(parts="body", channel="yRot", amplitude=0.05, speed=0.03),
+        # Tail: each segment swings a bit later and a bit more than the one above it,
+        # so a wave travels down the tail like a whip / tornado.
+        dict(parts="tail_*", channel="zRot", amplitude=0.04, amplitude_step=0.025, speed=0.09, phase_step=-0.7),
+        dict(parts="tail_*", channel="xRot", amplitude=0.03, amplitude_step=0.02, speed=0.07, phase=1.3, phase_step=-0.6),
+        # Side heads sway on their own.
+        dict(parts="left_head", channel="xRot", amplitude=0.08, speed=0.06, phase=0.5),
+        dict(parts="right_head", channel="xRot", amplitude=0.08, speed=0.055, phase=2.0),
+        dict(parts="left_head", channel="zRot", amplitude=0.06, speed=0.04),
+        dict(parts="right_head", channel="zRot", amplitude=0.06, speed=0.045, phase=1.0),
+    ]
+    # Tentacles: segments curl and uncurl, with a wave travelling out to the tip.
+    for i, t in enumerate(TENTACLES):
+        side = 1 if t["curl"] >= 0 else -1
+        waves.append(dict(parts=f"tentacle_{i}_*", channel="zRot", amplitude=0.05 * side,
+                          amplitude_step=0.015 * side, speed=0.07 + 0.006 * i, phase=i * 1.7, phase_step=0.55))
+        waves.append(dict(parts=f"tentacle_{i}_*", channel="xRot", amplitude=0.04, speed=0.05 + 0.004 * i,
+                          phase=i * 0.9, phase_step=0.5))
+    # Debris orbits the body: x = r*cos, z = r*sin, plus a small bob.
+    for i, (r, y, a, s) in enumerate(DEBRIS):
+        speed = 0.02 + 0.004 * (i % 4)
+        waves.append(dict(parts=f"debris_{i}", channel="x", amplitude=r, speed=speed, phase=a + math.pi / 2))
+        waves.append(dict(parts=f"debris_{i}", channel="z", amplitude=r, speed=speed, phase=a))
+        waves.append(dict(parts=f"debris_{i}", channel="y", amplitude=2, speed=0.06, phase=i))
+        waves.append(dict(parts=f"debris_{i}", channel="xRot", amplitude=1.0, speed=0.03, phase=i))
+    return waves
+
+
+# Which parts turn to follow the player. yaw/pitch are multipliers on where the entity is looking.
+LOOK = [
+    dict(part="center_head", yaw=1.0, pitch=1.0),
+    dict(part="left_head", yaw=0.5, pitch=0.5),
+    dict(part="right_head", yaw=0.5, pitch=0.5),
+]
+
+
+def matches(pattern, name):
+    import fnmatch
+    return fnmatch.fnmatchcase(name, pattern)
+
+
+def posed(parts, age=0.0, look_yaw=0.0, look_pitch=0.0):
+    """Return copies of parts with the waves and look applied at time `age` (ticks).
+    look_yaw / look_pitch are in degrees, like the game's head rotation."""
+    import copy
+    out = copy.deepcopy(parts)
+    names = [p.name for p in out]
+    state = {p.name: [*p.pivot, *p.rot] for p in out}
+    channels = {"x": 0, "y": 1, "z": 2, "xRot": 3, "yRot": 4, "zRot": 5}
+    for w in animations():
+        hits = [n for n in names if matches(w["parts"], n)]
+        for i, n in enumerate(hits):
+            amp = w.get("amplitude", 0) + i * w.get("amplitude_step", 0)
+            state[n][channels[w["channel"]]] += amp * math.sin(
+                age * w.get("speed", 0) + w.get("phase", 0) + i * w.get("phase_step", 0))
+    for look in LOOK:
+        if look["part"] in state:
+            state[look["part"]][4] += math.radians(look_yaw) * look["yaw"]
+            state[look["part"]][3] += math.radians(look_pitch) * look["pitch"]
+    for p in out:
+        v = state[p.name]
+        p.pivot, p.rot = tuple(v[:3]), tuple(v[3:])
+    return out
 
 
 # ---------------------------------------------------------------------------
