@@ -1,0 +1,8 @@
+{
+  "itemGroup.witherstorm": "Witherstorm",
+
+  "witherstorm.configuration.title": "Witherstorm Configs",
+  "witherstorm.configuration.section.witherstorm.common.toml": "Witherstorm Configs",
+  "witherstorm.configuration.section.witherstorm.common.toml.title": "Witherstorm Configs",
+  "witherstorm.configuration.blockDestruction": "Block Destruction"
+}
