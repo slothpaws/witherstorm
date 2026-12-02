@@ -53,11 +53,15 @@ def write_if_changed(path, data: bytes):
         with open(path, "rb") as fh:
             if fh.read() == data:
                 return False
+    import tempfile
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "wb") as fh:
+    # Write to a temp file with a unique name, then rename it into place. The rename is atomic, so
+    # readers never see a half-written file. The unique name matters: if two copies of this script
+    # run at once (e.g. the dev server and you), they must not share one temp file.
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".gen-", suffix=".tmp")
+    with os.fdopen(fd, "wb") as fh:
         fh.write(data)
-    os.replace(tmp, path)  # atomic: readers never see a half-written file
+    os.replace(tmp, path)
     return True
 
 
