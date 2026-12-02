@@ -27,4 +27,9 @@ The person typing is learning to program. Write in simple, clear technical Engli
   against the reference images in `.scratch/` (`img_2.png` is the best one). Show renders to the
   user with `open <file>`.
 - `scripts/install-prism.sh "<instance>"` builds and installs into a Prism Launcher instance.
-- Tasks are run with `just` (see `justfile`).
+- Tasks are run with `just` (see `justfile`). `just dev` = live browser viewer on :5173.
+- Model workflow: edit `scripts/model/witherstorm.py` -> the dev server regenerates -> browser and
+  dev client (`just client`) update live. Never edit the generated JSON/PNGs by hand.
+- Animations are "waves" (see `animations()` in witherstorm.py). The same rule is implemented in
+  three places, which must stay in sync: `AnimatedModel.java`, `scripts/viewer/viewer.js`, and
+  `posed()` in witherstorm.py. Render scale (2.0) is in `WitherStormRenderer.java` and viewer.js.
