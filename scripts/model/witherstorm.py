@@ -43,8 +43,10 @@ def build():
         parts.append(p)
         return p
 
-    # --- Body: a lumpy mass of blocks ---------------------------------------
-    part("body", None, (0, -56, 0), cubes=[
+    rng = random.Random(7)  # fixed seed: the same bumps every time
+
+    # --- Body: a lumpy mass of blocks, covered in rough bumps ---------------
+    body = [
         Cube(-14, -14, -11, 28, 26, 22),          # core
         Cube(-11, -26, -8, 22, 12, 17),           # upper hump
         Cube(-6, -32, -4, 12, 6, 10),             # crown
@@ -55,21 +57,24 @@ def build():
         Cube(-18, 4, -7, 6, 8, 12),               # lower right bulge
         Cube(12, 4, -7, 6, 8, 12),                # lower left bulge
         Cube(-11, 12, -9, 22, 5, 18),             # belly
-    ])
+    ]
+    rough = [b for c in body[:7] for b in bumps(rng, c, 5, "flesh")]
+    part("body", None, (0, -62, 0), cubes=body + rough)
 
-    # --- Tail: tapering tornado down to the ground -------------------------
-    tail = [(18, 10), (15, 10), (12, 10), (9, 9), (6, 9), (4, 8), (2, 6)]
+    # --- Tail: a thick, ragged tornado down to the ground -------------------
+    tail = [(20, 10), (17, 10), (15, 10), (13, 9), (11, 9), (9, 8), (7, 8), (5, 7)]
     parent, y = "body", 17
     for i, (s, length) in enumerate(tail):
         name = f"tail_{i}"
-        part(name, parent, (0, y, 0), cubes=[Cube(-s / 2, 0, -s / 2, s, length, s, "tail")])
+        main = Cube(-s / 2, 0, -s / 2, s, length, s, "tail")
+        part(name, parent, (0, y, 0), cubes=[main, *bumps(rng, main, 3, "tail", faces=("west", "east", "north", "south"))])
         parent, y = name, length
 
     # --- Heads (children of body, pivot at the neck) ------------------------
-    # Big heads across the front of the body: centre one low, side ones high and wide.
-    head(part, "center_head", "body", (0, 2, -14), (0, 0, 0), 20, 18, 16, neck_d=4, eye_side=-1)
+    # Wide, flat heads across the front of the body: centre one low, side ones high and tilted.
+    head(part, rng, "center_head", "body", (0, 2, -14), (0, 0, 0), 24, 17, 14, neck_d=4)
     for side, sx, hy in (("left", 1, -18), ("right", -1, -10)):
-        head(part, f"{side}_head", "body", (25 * sx, hy, -10), (0.05, -0.22 * sx, 0.08 * sx), 18, 16, 14, neck_d=6, eye_side=sx)
+        head(part, rng, f"{side}_head", "body", (26 * sx, hy, -10), (0.1, -0.3 * sx, 0.22 * sx), 22, 15, 13, neck_d=6)
 
     # --- Tentacles: chains that curl outward --------------------------------
     for i, t in enumerate(TENTACLES):
@@ -78,9 +83,9 @@ def build():
         rot = t["rot"]
         for j, (thick, length) in enumerate(TENTACLE_SEGMENTS):
             name = f"tentacle_{i}_{j}"
-            part(name, parent, pivot, rot, cubes=[
-                Cube(-thick / 2, -length, -thick / 2, thick, length, thick, "tentacle")
-            ])
+            seg = Cube(-thick / 2, -length, -thick / 2, thick, length, thick, "tentacle")
+            extra = bumps(rng, seg, 1, "tentacle", faces=("west", "east", "north", "south")) if j < 3 else []
+            part(name, parent, pivot, rot, cubes=[seg, *extra])
             parent, pivot = name, (0, -length, 0)
             # Each further segment curls a bit more, in the tentacle's direction.
             rot = (t["curl_x"], 0, t["curl"])
@@ -93,31 +98,59 @@ def build():
     return parts
 
 
-def head(part, name, parent, pivot, rot, W, H, D, neck_d, eye_side):
+def bumps(rng, cube, n, kind, faces=("up", "west", "east", "north", "south")):
+    """Small blocks stuck half-way into a cube's surface. They make the skin look rough."""
+    out = []
+    for _ in range(n):
+        size = rng.choice((2, 3, 3, 4))
+        face = rng.choice(faces)
+        # a random spot on that face...
+        x = rng.uniform(cube.x, cube.x + cube.w)
+        y = rng.uniform(cube.y, cube.y + cube.h)
+        z = rng.uniform(cube.z, cube.z + cube.d)
+        # ...pushed onto the surface
+        if face == "up":
+            y = cube.y
+        elif face == "west":
+            x = cube.x
+        elif face == "east":
+            x = cube.x + cube.w
+        elif face == "north":
+            z = cube.z
+        elif face == "south":
+            z = cube.z + cube.d
+        h = size / 2
+        out.append(Cube(round(x - h), round(y - h), round(z - h), size, size, size, kind))
+    return out
+
+
+def head(part, rng, name, parent, pivot, rot, W, H, D, neck_d):
     """A head with a real 3D mouth.
 
-    skull: the top half of the head
-    eye:   a glowing pink block in the upper outer corner (eye_side: +1 = +X side, -1 = -X side)
+    skull: the top half of the head, with a heavy brow ridge and rough bumps
+    eye:   a glowing pink block in the middle of the face, under the brow
     mouth: a black block set back inside the head, so the mouth looks deep
     jaw:   a separate part hinged at the back, so it can open and close
     teeth: chunky 2x2 glowing blocks. The outer teeth climb up the face at the corners,
            so the grin curves up like a crescent.
     """
     top = -H / 2
-    skull_h = round(H * 0.5)
+    skull_h = round(H * 0.55)
     gap = 4                                   # space between skull and jaw
     mouth_y = top + skull_h                   # bottom edge of the skull
     hw = W // 2
+    skull = Cube(-hw, top, -D, W, skull_h, D, "head")
     upper_teeth = [Cube(x, mouth_y, -D - 1, 2, 2, 1, "tooth") for x in range(-hw + 2, hw - 3, 3)]
     corners = [Cube(-hw, mouth_y - 3, -D - 1, 2, 2, 1, "tooth"), Cube(hw - 2, mouth_y - 3, -D - 1, 2, 2, 1, "tooth")]
-    eye_x = hw - 6 if eye_side > 0 else -hw + 3
     part(name, parent, pivot, rot, cubes=[
-        Cube(-hw, top, -D, W, skull_h, D, "head"),
-        Cube(eye_x, top + 2, -D - 1, 3, 3, 1, "eye"),
+        skull,
+        Cube(-hw + 1, top - 1, -D - 2, W - 2, 3, 3),                     # brow ridge, sticks out over the eye
+        Cube(-1.5, top + 2.5, -D - 1, 3, 3, 1, "eye"),                   # eye, in the middle
         Cube(-hw + 1, mouth_y, -D + 3, W - 2, gap + 1, D - 4, "mouth"),   # 3 blocks deep
         Cube(-5, -5, -1, 10, 10, neck_d),                                # neck
         *upper_teeth,
         *corners,
+        *bumps(rng, skull, 4, "flesh", faces=("up", "west", "east", "south")),
     ])
     jaw_h = H - skull_h - gap
     lower_teeth = [Cube(x, -2, -D, 2, 2, 1, "tooth") for x in range(-hw + 3, hw - 3, 3)]
@@ -132,13 +165,10 @@ TENTACLE_SEGMENTS = [(7, 12), (6, 12), (5, 11), (5, 10), (4, 10), (4, 9), (3, 8)
 # pivot on the body, base rotation (x, y, z), and per-segment curl.
 # +zRot swings a tentacle's tip toward +X; -xRot leans it back (+Z).
 TENTACLES = [
-    dict(pivot=(-6, -30, 2), rot=(-0.15, 0, -0.25), curl=-0.16, curl_x=-0.04),   # top right
-    dict(pivot=(6, -28, 0), rot=(-0.1, 0, 0.2), curl=0.2, curl_x=0.03),          # top left
-    dict(pivot=(-3, -26, 8), rot=(-0.55, 0, -0.1), curl=-0.12, curl_x=-0.1),     # back right antenna
-    dict(pivot=(4, -24, 9), rot=(-0.5, 0, 0.15), curl=0.1, curl_x=-0.12),        # back left antenna
+    dict(pivot=(-7, -30, 2), rot=(-0.15, 0, -0.3), curl=-0.16, curl_x=-0.04),    # top right
+    dict(pivot=(6, -28, 0), rot=(-0.1, 0, 0.25), curl=0.18, curl_x=0.03),        # top left
+    dict(pivot=(0, -28, 9), rot=(-0.6, 0, 0.05), curl=0.08, curl_x=-0.12),       # tall one at the back
     dict(pivot=(-24, -4, 0), rot=(-0.1, 0, -1.35), curl=-0.2, curl_x=0.04),      # side right, droops
-    dict(pivot=(24, -6, 0), rot=(-0.1, 0, 1.3), curl=0.22, curl_x=-0.04),        # side left, droops
-    dict(pivot=(-14, 10, -2), rot=(0.15, 0, -2.0), curl=0.14, curl_x=0.0),       # low right
     dict(pivot=(14, 10, -2), rot=(0.15, 0, 2.05), curl=-0.16, curl_x=0.0),       # low left
 ]
 
@@ -316,7 +346,14 @@ def paint(parts):
                         for yy in range(by, min(by + 2, fh)):
                             for xx in range(bx, min(bx + 2, fw)):
                                 jitter = rng.randint(-3, 3)
-                                base.set(fu + xx, fv + yy, [col[0] + jitter, col[1] + jitter, col[2] + jitter, 255])
+                                r = rng.random()
+                                if r < 0.18:      # dark pit
+                                    shade = 0.45
+                                elif r > 0.93:    # light fleck
+                                    shade = 1.8
+                                else:
+                                    shade = 1.0
+                                base.set(fu + xx, fv + yy, [col[0] * shade + jitter, col[1] * shade + jitter, col[2] * shade + jitter, 255])
                         # rare glowing purple specks
                         if c.kind in ("flesh", "tail") and rng.random() < 0.012:
                             sx, sy = fu + bx, fv + by
