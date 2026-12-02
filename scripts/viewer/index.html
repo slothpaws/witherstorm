@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Witherstorm viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #182030; color: #dfe6f3; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  #panel { position: absolute; top: 10px; left: 10px; background: rgba(10, 14, 22, 0.8); padding: 10px 12px; border-radius: 8px; width: 230px; }
+  #panel h1 { font-size: 14px; margin: 0 0 8px; }
+  #panel label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+  #panel input[type=range] { width: 120px; }
+  #status { margin-top: 8px; font-size: 12px; color: #8fa0bb; }
+  #status.flash { color: #9cff9c; }
+  #error { display: none; position: absolute; left: 10px; right: 10px; bottom: 10px; background: #3a1016; color: #ffb3bd;
+           padding: 10px; border-radius: 8px; white-space: pre-wrap; font: 12px ui-monospace, monospace; max-height: 40%; overflow: auto; }
+  #ref { position: absolute; top: 10px; right: 10px; max-width: 34vw; border-radius: 8px; border: 2px solid #2c3850; display: none; }
+  .hint { color: #8fa0bb; font-size: 12px; margin-top: 6px; }
+</style>
+<script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1>Witherstorm viewer</h1>
+  <label>Play <input type="checkbox" id="play" checked></label>
+  <label>Speed <input type="range" id="speed" min="0" max="3" step="0.05" value="1"></label>
+  <label>Look left/right <input type="range" id="yaw" min="-60" max="60" step="1" value="0"></label>
+  <label>Look up/down <input type="range" id="pitch" min="-40" max="40" step="1" value="0"></label>
+  <label>Ground grid <input type="checkbox" id="grid" checked></label>
+  <label>Reference <select id="refs"><option value="">none</option></select></label>
+  <div class="hint">Drag to rotate. Scroll to zoom. Right-drag to move.</div>
+  <div id="status">loading…</div>
+</div>
+<img id="ref" alt="reference">
+<div id="error"></div>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>
