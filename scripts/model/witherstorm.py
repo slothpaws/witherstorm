@@ -21,7 +21,7 @@ class Cube:
     w: int
     h: int
     d: int
-    kind: str = "flesh"          # flesh | head | tail | tentacle | debris
+    kind: str = "flesh"          # flesh | head | mouth | tooth | tail | tentacle | debris
     u: int = 0                   # assigned by layout()
     v: int = 0
 
@@ -67,15 +67,9 @@ def build():
 
     # --- Heads (children of body, pivot at the neck) ------------------------
     # Big heads across the front of the body: centre one low, side ones high and wide.
-    part("center_head", "body", (0, 2, -14), cubes=[
-        Cube(-10, -9, -16, 20, 18, 16, "head"),
-        Cube(-5, -5, -1, 10, 10, 4),              # neck
-    ])
+    head(part, "center_head", "body", (0, 2, -14), (0, 0, 0), 20, 18, 16, neck_d=4)
     for side, sx, hy in (("left", 1, -18), ("right", -1, -10)):
-        part(f"{side}_head", "body", (25 * sx, hy, -10), rot=(0.05, -0.22 * sx, 0.08 * sx), cubes=[
-            Cube(-9, -8, -14, 18, 16, 14, "head"),
-            Cube(-5, -5, -1, 10, 10, 6),          # neck
-        ])
+        head(part, f"{side}_head", "body", (25 * sx, hy, -10), (0.05, -0.22 * sx, 0.08 * sx), 18, 16, 14, neck_d=6)
 
     # --- Tentacles: chains that curl outward --------------------------------
     for i, t in enumerate(TENTACLES):
@@ -97,6 +91,34 @@ def build():
             Cube(-s / 2, -s / 2, -s / 2, s, s, s, "debris")
         ])
     return parts
+
+
+def head(part, name, parent, pivot, rot, W, H, D, neck_d):
+    """A head with a real 3D mouth.
+
+    skull: the top half of the head (the eye is painted on its front)
+    mouth: a black block set back inside the head, so the mouth looks deep
+    jaw:   a separate part hinged at the back, so it can open and close
+    teeth: small glowing blocks on the skull's lower edge and the jaw's upper edge
+    """
+    top = -H / 2
+    skull_h = round(H * 0.5)
+    gap = 3                                   # space between skull and jaw
+    mouth_y = top + skull_h                   # bottom edge of the skull
+    hw = W // 2
+    upper_teeth = [Cube(x, mouth_y, -D, 1, 2, 1, "tooth") for x in range(-hw + 2, hw - 2, 2)]
+    part(name, parent, pivot, rot, cubes=[
+        Cube(-hw, top, -D, W, skull_h, D, "head"),
+        Cube(-hw + 1, mouth_y, -D + 3, W - 2, gap + 1, D - 4, "mouth"),   # 3 blocks deep
+        Cube(-5, -5, -1, 10, 10, neck_d),                                # neck
+        *upper_teeth,
+    ])
+    jaw_h = H - skull_h - gap
+    lower_teeth = [Cube(x, -2, -(D - 1), 1, 2, 1, "tooth") for x in range(-hw + 3, hw - 2, 2)]
+    part(f"{name}_jaw", name, (0, mouth_y + gap, -2), rot=(0.12, 0, 0), cubes=[
+        Cube(-hw + 1, 0, -(D - 1), W - 2, jaw_h, D - 2),                 # sticks out 1 past the skull
+        *lower_teeth,
+    ])
 
 
 TENTACLE_SEGMENTS = [(3, 10), (3, 10), (2, 9), (2, 9), (2, 8), (2, 7), (1, 6)]
@@ -142,6 +164,8 @@ def animations():
         dict(parts="right_head", channel="xRot", amplitude=0.08, speed=0.055, phase=2.0),
         dict(parts="left_head", channel="zRot", amplitude=0.06, speed=0.04),
         dict(parts="right_head", channel="zRot", amplitude=0.06, speed=0.045, phase=1.0),
+        # Jaws open and close, each one at a different time.
+        dict(parts="*_jaw", channel="xRot", amplitude=0.1, speed=0.09, phase_step=2.1),
     ]
     # Tentacles: segments curl and uncurl, with a wave travelling out to the tip.
     for i, t in enumerate(TENTACLES):
@@ -268,6 +292,15 @@ def paint(parts):
             if key in painted:
                 continue
             painted.add(key)
+            if c.kind in ("mouth", "tooth"):
+                col = MOUTH if c.kind == "mouth" else TOOTH
+                for name, fu, fv, fw, fh in faces(c):
+                    for yy in range(fh):
+                        for xx in range(fw):
+                            base.set(fu + xx, fv + yy, col + (255,))
+                            if c.kind == "tooth":
+                                glow.set(fu + xx, fv + yy, col + (255,))
+                continue
             palette = {"tail": TAIL, "debris": DEBRIS_COLORS}.get(c.kind, FLESH)
             for name, fu, fv, fw, fh in faces(c):
                 # 2x2-pixel "blocks" so it reads as made of absorbed blocks.
@@ -289,7 +322,7 @@ def paint(parts):
 
 
 def paint_face(base, glow, fu, fv, fw, fh):
-    """Purple eye in the upper outer corner plus a wide dotted crescent grin."""
+    """Purple eye in the upper outer corner. (The mouth is real 3D blocks now.)"""
     def mark(x, y, col):
         if 0 <= x < fw and 0 <= y < fh:
             base.set(fu + x, fv + y, col + (255,))
@@ -302,31 +335,6 @@ def paint_face(base, glow, fu, fv, fw, fh):
         for xx in range(2):
             mark(ex + xx, ey + yy, EYE_CORE if (xx, yy) == (0, 0) else EYE)
 
-    # grin: crescent from ~15% to ~85% of the width. The top edge is nearly flat, the bottom
-    # edge sags; interior is black, and both edges are dotted teeth.
-    cx = (fw - 1) / 2
-    half = fw * 0.40
-    top = round(fh * 0.50)
-    sag = fh * 0.30
-    for x in range(fw):
-        t = (x - cx) / half
-        if abs(t) > 1:
-            continue
-        k = 1 - t * t
-        upper = round(top + 0.8 * k - 1.2 * (1 - k))
-        lower = round(top + sag * k)
-        for y in range(upper + 1, lower):
-            mark(x, y, MOUTH)
-        tooth = (x % 2 == 0)
-        if tooth:
-            mark(x, upper, TOOTH)
-            if lower > upper + 1:
-                mark(x, lower, TOOTH)
-        # close the corners
-        if abs(t) > 0.85:
-            for y in range(upper, lower + 1):
-                if y % 2 == 0:
-                    mark(x, y, TOOTH)
 
 
 def spawn_egg():
