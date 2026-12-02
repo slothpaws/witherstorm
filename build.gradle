@@ -51,6 +51,8 @@ neoForge {
             client()
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // Live model reload: the dev client watches these files and updates the model in game.
+            systemProperty 'witherstorm.liveAssets', file('src/main/resources/assets/witherstorm').absolutePath
         }
 
         server {

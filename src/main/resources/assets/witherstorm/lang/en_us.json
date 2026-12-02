@@ -1,6 +1,7 @@
 {
   "itemGroup.witherstorm": "Witherstorm",
-
+  "entity.witherstorm.witherstorm": "Witherstorm",
+  "item.witherstorm.witherstorm_spawn_egg": "Witherstorm Spawn Egg",
   "witherstorm.configuration.title": "Witherstorm Configs",
   "witherstorm.configuration.section.witherstorm.common.toml": "Witherstorm Configs",
   "witherstorm.configuration.section.witherstorm.common.toml.title": "Witherstorm Configs",
