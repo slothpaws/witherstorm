@@ -41,3 +41,6 @@ repo/
 
 ### scratch dir
 .scratch
+
+### Python ###
+__pycache__/
